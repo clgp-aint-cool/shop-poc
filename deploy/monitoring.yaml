@@ -1,0 +1,30 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: shop
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: shop
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 10s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: shop
+spec:
+  groups:
+    - name: shop
+      rules:
+        - alert: ShopLoiNhieu
+          expr: |
+            sum(rate(http_requests_total{namespace="shop",path="/api/orders",status=~"5.."}[1m]))
+            / sum(rate(http_requests_total{namespace="shop",path="/api/orders"}[1m])) > 0.05
+          for: 30s
+          labels:
+            severity: critical
+          annotations:
+            summary: Hơn 5% request /api/orders bị lỗi
