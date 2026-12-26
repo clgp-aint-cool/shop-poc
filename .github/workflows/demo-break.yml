@@ -1,0 +1,37 @@
+name: demo-break
+# Chỉ dùng khi demo: App mở PR gây lỗi để chủ repo tự duyệt được.
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: demo-break
+
+jobs:
+  open-pr:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ vars.AGENT_APP_ID }}
+          private-key: ${{ secrets.AGENT_APP_KEY }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          token: ${{ steps.app.outputs.token }}
+      - name: Mở PR hạ timeout thanh toán xuống 5ms
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          branch="toi-uu-timeout-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          git config user.name "shop-agent[bot]"
+          git config user.email "shop-agent[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          sed -i 's/^PAYMENT_TIMEOUT_MS=.*/PAYMENT_TIMEOUT_MS=5/' deploy/config.env
+          git commit -am "Giảm timeout thanh toán để phản hồi nhanh hơn"
+          git push -u origin "$branch"
+          gh pr create --base main --head "$branch" --title "Giảm timeout thanh toán để phản hồi nhanh hơn" \
+            --body "Giảm PAYMENT_TIMEOUT_MS để người dùng không phải chờ lâu."
